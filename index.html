@@ -53,8 +53,18 @@ main{position:relative;min-height:0}
 .ah{font-size:14px;margin:0 0 6px;cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;z-index:50;overflow-y:auto;padding:16px}
 .modal.open{display:block}
+#detail{z-index:55}
 .modal .inner{max-width:980px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .close{float:right}
+.rv{max-width:1280px}
+#rvHead{font-size:15px;margin:2px 0 10px}
+.rvgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:16px}
+.rvimgs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rvimgs img,.rvimgs .ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#000;display:block}
+.rvimgs figcaption{font-size:12px;color:var(--muted);margin-top:3px}.rvimgs figure{margin:0}
+.rvkeys{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.rvkeys button{min-height:34px;padding:5px 9px;font-size:13px}
+kbd{display:inline-block;min-width:20px;text-align:center;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font:600 12px ui-monospace,monospace;background:#121411;color:var(--text);margin-right:3px}
+@media (max-width:800px){.rvgrid{grid-template-columns:1fr}}
+.wgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px}
 .pbar{display:grid;grid-template-columns:110px 1fr 42px;gap:8px;align-items:center;font-size:13.5px;margin:4px 0}
 .pbar .t{height:9px;background:#121411;border-radius:5px;overflow:hidden}.pbar .t>div{height:100%}
 table.kv{border-collapse:collapse;width:100%;font-size:14px}table.kv td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}table.kv td:first-child{color:var(--muted);width:40%}
@@ -147,10 +157,14 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:12px
       <div><label>Status</label><select id="statusFilter"><option value="">All</option><option value="new">New</option><option value="want">Want to visit</option><option value="visited">Visited</option><option value="climbable">Climbable</option><option value="project">Project</option><option value="nope">Not worth it</option></select></div>
       <div><label>Sort</label><select id="sortBy"><option value="score">Score</option><option value="height">Height</option><option value="landing">Landing</option><option value="recent">Newest</option></select></div>
     </div>
+    <div class="row" style="margin:10px 0 4px"><button class="primary" id="reviewBtn">Review new finds</button><button id="aiQueueBtn">AI-check unreviewed</button></div>
+    <div class="note" id="reviewNote">Go through new finds one at a time with the keyboard. Unrated finds near known climbing are skipped.</div>
     <label class="chk"><input type="checkbox" id="groupAreas" checked> Group into areas (guidebook view)</label>
+    <div class="row" style="margin:-2px 0 4px 26px;align-items:center"><span class="note" style="margin:0;flex:0 0 auto">Show top</span><input id="perArea" type="number" min="1" max="25" value="5" style="flex:0 0 64px;padding:5px"><span class="note" style="margin:0">per area</span></div>
+    <label class="chk"><input type="checkbox" id="hideRejected" checked> Hide finds the AI rejected</label>
     <label class="chk"><input type="checkbox" id="showKnown" checked> Show greyed finds near known climbing</label>
     <label class="chk"><input type="checkbox" id="showNope"> Show “not worth it”</label>
-    <div class="row" style="margin:6px 0 10px"><button class="sm" id="exportKml">KML</button><button class="sm" id="exportGpx">GPX</button><button class="sm" id="exportCsv">CSV</button></div>
+    <div class="row" style="margin:6px 0 10px"><button class="sm" id="exportKml">KML</button><button class="sm" id="exportGpx">GPX</button><button class="sm" id="exportCsv">CSV</button><button class="sm" id="undoBtn" style="display:none">Undo last rating</button></div>
     <div id="resTitle" class="note"></div>
     <div id="list"><div class="empty">No finds yet.</div></div>
   </div>
@@ -202,6 +216,19 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:12px
       <div><label>Max height (ft)</label><input id="maxHft" type="number" min="12" max="80" step="1" value="40"></div>
     </div>
     <div class="note">Height is the tallest steep face, measured from the ground right below it. Width is the longest side of the footprint. Smaller rocks are skipped when scanning and hidden from your list.</div>
+    <h3>Score weights</h3>
+    <div class="wgrid">
+      <div><label>Height %</label><input id="w_height" type="number" min="0" max="100" step="1"></div>
+      <div><label>Landing %</label><input id="w_landing" type="number" min="0" max="100" step="1"></div>
+      <div><label>Faces %</label><input id="w_faces" type="number" min="0" max="100" step="1"></div>
+      <div><label>Wall angle %</label><input id="w_steep" type="number" min="0" max="100" step="1"></div>
+      <div><label>Rock %</label><input id="w_rock" type="number" min="0" max="100" step="1"></div>
+      <div><label>Nearby %</label><input id="w_cluster" type="number" min="0" max="100" step="1"></div>
+    </div>
+    <div class="note">Your base weights. They don't need to add up to 100; they're scaled to fit.</div>
+    <label class="chk"><input type="checkbox" id="autoLearn" checked> Learn from my ratings (adjusts these weights as you mark finds)</label>
+    <div class="note" id="learnNote"></div>
+    <div class="row" style="margin-top:6px"><button class="sm" id="wReset">Reset to defaults</button></div>
     <h3>Known climbing</h3>
     <label class="chk"><input type="checkbox" id="useOpenBeta" checked> OpenBeta climbing database</label>
     <label class="chk"><input type="checkbox" id="useOsm" checked> OpenStreetMap climbing tags</label>
@@ -229,6 +256,13 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:12px
 </main>
 
 <div class="modal" id="detail"><div class="inner"><button class="close sm" id="closeDetail">Close ✕</button><div id="detailBody"></div></div></div>
+<div class="modal" id="review"><div class="inner rv"><button class="close sm" id="rvClose">Close (Esc) ✕</button><div id="rvHead"></div><div id="rvBody"></div>
+  <div class="rvkeys">
+    <button data-k="w"><kbd>W</kbd> Want to visit</button><button data-k="c"><kbd>C</kbd> Climbable</button><button data-k="p"><kbd>P</kbd> Project</button><button data-k="x"><kbd>X</kbd> Not worth it</button><button data-k="X"><kbd>⇧X</kbd> Skip whole area</button>
+    <button data-k="ArrowLeft"><kbd>←</kbd> Back</button><button data-k="ArrowRight"><kbd>→</kbd> Next</button><button data-k="z"><kbd>Z</kbd> Undo</button>
+    <button data-k="a"><kbd>A</kbd> AI check</button><button data-k="3"><kbd>3</kbd> Point cloud</button><button data-k="g"><kbd>G</kbd> Google satellite</button><button data-k="d"><kbd>D</kbd> Full details</button><button data-k="m"><kbd>M</kbd> Show on map</button>
+  </div>
+</div></div>
 <div id="pc"><canvas id="pcCanvas"></canvas><div id="pcHud"><div id="pcInfo">Loading points…</div><button class="sm" id="pcClose">Close ✕</button></div></div>
 
 <script>
@@ -480,7 +514,9 @@ const Detect = (() => {
     if (ft <= 30) return 8;
     return 6;
   }
-  function score(c) {
+  const DEFAULT_W = { height: 0.22, landing: 0.25, faces: 0.15, steep: 0.10, rock: 0.15, cluster: 0.13 };
+  function score(c, W) {
+    W = W || DEFAULT_W;
     const faceH = c.faceH ?? c.tall, nF = c.nFaces ?? 1, ms = c.maxSteep ?? (40 + 50 * Math.min(1, (c.steep || 0) / 0.4));
     const parts = {
       height: heightPts(faceH),
@@ -501,7 +537,9 @@ const Detect = (() => {
     const ai = c.ai && c.ai.verdict;
     const aiF = ai === "confirmed" ? 1 : ai === "doubtful" ? 0.7 : ai === "rejected" ? 0.3 : 0.88;
     conf = Math.max(0.1, Math.min(1, conf)) * aiF;
-    const base = 0.22 * parts.height + 0.25 * parts.landing + 0.15 * parts.faces + 0.10 * parts.steep + 0.15 * parts.rock + 0.13 * parts.cluster;
+    let base = 0, wsum = 0;
+    for (const k in DEFAULT_W) { const w = W[k] != null ? W[k] : DEFAULT_W[k]; base += w * parts[k]; wsum += w; }
+    base = wsum > 0 ? base / wsum : 0;
     const total = base * (0.5 + 0.5 * conf);
     for (const k in parts) parts[k] = +parts[k].toFixed(1);
     return { total: +total.toFixed(1), parts, conf: +conf.toFixed(2) };
@@ -531,7 +569,7 @@ const Detect = (() => {
     return { score: 5, name: "Unknown", note: "No rock-type match from the geology map." };
   }
 
-  return { run, score, rockQuality, opening, fill, slopeDeg };
+  return { run, score, rockQuality, opening, fill, slopeDeg, DEFAULT_W };
 })();
 if (typeof module !== "undefined") module.exports = Detect;
 
@@ -572,8 +610,8 @@ const inUS = (lat, lng) => (lat > 24 && lat < 50 && lng > -125 && lng < -66) || 
 function circlePoly(c, r, n = 72) { const pts = []; for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; const p = offsetM(c, r * Math.cos(a), r * Math.sin(a)); pts.push([p.lng, p.lat]); } return pts; }
 
 // ---------- settings ----------
-const SETTINGS = ["gemKey", "gemModel", "aiTop", "rpm", "dayCap", "minHft", "minWft", "maxHft", "greyMi", "myKnown", "radius", "minScore", "statusFilter", "sortBy"];
-const CHECKS = ["useOpenBeta", "useOsm", "useRRB", "groupAreas", "showKnown", "showNope", "ovHill", "ovRelief", "ovRock", "rgGranite", "rgSandstone", "rgMeta", "rgVolc", "skipOther", "ovSoil", "ovLand", "ovGeo", "ovCov", "ovKnown", "terrainOn"];
+const SETTINGS = ["gemKey", "gemModel", "aiTop", "rpm", "dayCap", "minHft", "minWft", "maxHft", "greyMi", "myKnown", "radius", "minScore", "statusFilter", "sortBy", "perArea"];
+const CHECKS = ["useOpenBeta", "useOsm", "useRRB", "groupAreas", "showKnown", "showNope", "ovHill", "ovRelief", "ovRock", "rgGranite", "rgSandstone", "rgMeta", "rgVolc", "skipOther", "ovSoil", "ovLand", "ovGeo", "ovCov", "ovKnown", "terrainOn", "autoLearn", "hideRejected"];
 for (const k of SETTINGS) { const v = LS.get("s_" + k, null); if (v != null) $(k).value = v; $(k).addEventListener("change", () => { LS.set("s_" + k, $(k).value); onSetting(k); }); }
 for (const k of CHECKS) { const v = LS.get("s_" + k, null); if (v != null) $(k).checked = v; $(k).addEventListener("change", () => { LS.set("s_" + k, $(k).checked); onSetting(k); }); }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
@@ -657,7 +695,9 @@ function applyLayers() {
 }
 function onSetting(k) {
   if (k.startsWith("ov") || k === "terrainOn") { applyLayers(); if (k === "ovLand" && $("ovLand").checked) loadLandOverlay(); if (k === "ovSoil" && $("ovSoil").checked) loadSoilOverlay(); if (k === "ovRock" && $("ovRock").checked) loadRockOverlay(); if (k === "ovCov" && $("ovCov").checked) loadCoverage(); }
-  if (["minScore", "statusFilter", "sortBy", "showKnown", "showNope", "greyMi", "myKnown", "groupAreas", "minHft", "minWft", "maxHft"].includes(k)) { applyKnown(); render(); }
+  if (["perArea", "minScore", "statusFilter", "sortBy", "showKnown", "showNope", "greyMi", "myKnown", "groupAreas", "minHft", "minWft", "maxHft"].includes(k)) { applyKnown(); render(); }
+  if (k === "hideRejected") render();
+  if (k === "autoLearn") { rescoreAll(); persist(); showWeights(); render(); }
   if (k.startsWith("rg")) restyleRock();
   if (k === "dayCap") showUsage();
 }
@@ -1330,8 +1370,55 @@ function rescore(f) {
   const geo = f.rock ? f.rock.score : 5, soilRock = f.soil && f.soil.rock ? f.soil.rock.score : null;
   f.rockScore = clamp((soilRock != null ? 0.65 * soilRock + 0.35 * geo : geo) + adjR, 0, 10);
   f.soilConf = !f.soil ? 0 : f.soil.sig >= 3 ? 0.1 : f.soil.sig >= 1.5 ? 0.05 : f.soil.deepFine ? -0.15 : 0;
-  f.score = Detect.score(Object.assign({}, f, { landing: Object.assign({}, f.landing, { score: clamp(f.landing.score + adjL, 0, 10) }) }));
+  f.score = Detect.score(Object.assign({}, f, { landing: Object.assign({}, f.landing, { score: clamp(f.landing.score + adjL, 0, 10) }) }), curW());
 }
+
+// ---------- score weights (manual + learned from your ratings) ----------
+const W_KEYS = ["height", "landing", "faces", "steep", "rock", "cluster"];
+const W_LABEL = { height: "Height", landing: "Landing", faces: "Faces", steep: "Wall angle", rock: "Rock", cluster: "Nearby boulders" };
+const W_ID = k => "w_" + k;
+const GOOD_ST = new Set(["climbable", "project", "want"]), BAD_ST = new Set(["nope"]);
+const normW = w => { let s = 0; for (const k of W_KEYS) s += Math.max(0, +w[k] || 0); const o = {}; for (const k of W_KEYS) o[k] = s > 0 ? Math.max(0, +w[k] || 0) / s : Detect.DEFAULT_W[k]; return o; };
+let baseW = normW(LS.get("baseW", Detect.DEFAULT_W));
+let learned = LS.get("learnedW", null); // { w, nGood, nBad }
+function curW() { return $("autoLearn").checked && learned && learned.w ? learned.w : baseW; }
+// Learns which score parts separate the finds you liked from the ones you marked "Not worth it".
+// For each part, the gap between the two groups' averages nudges its weight up or down (x0.4 to x2),
+// blended with your base weights in proportion to how many finds you've rated (full effect at 30).
+function learnW() {
+  const good = [], bad = [];
+  for (const f of finds.values()) { const st = f.my && f.my.status; if (!f.score || !f.score.parts) continue; if (GOOD_ST.has(st)) good.push(f.score.parts); else if (BAD_ST.has(st)) bad.push(f.score.parts); }
+  if (good.length < 4 || bad.length < 4) return { w: null, nGood: good.length, nBad: bad.length };
+  const mean = (a, k) => a.reduce((s, p) => s + (+p[k] || 0), 0) / a.length;
+  const raw = {}; for (const k of W_KEYS) raw[k] = baseW[k] * clamp(1 + (mean(good, k) - mean(bad, k)) / 4, 0.4, 2);
+  const nw = normW(raw), a = Math.min(1, (good.length + bad.length) / 30), w = {};
+  for (const k of W_KEYS) w[k] = baseW[k] * (1 - a) + nw[k] * a;
+  return { w: normW(w), nGood: good.length, nBad: bad.length };
+}
+function rescoreAll() { for (const f of finds.values()) rescore(f); }
+function relearn(force) {
+  const prev = learned && learned.w ? JSON.stringify(learned.w) : "";
+  learned = learnW(); LS.set("learnedW", learned);
+  const changed = (learned.w ? JSON.stringify(learned.w) : "") !== prev;
+  if ($("autoLearn").checked && (changed || force)) { rescoreAll(); persist(); }
+  showWeights();
+  return changed;
+}
+function showWeights() {
+  for (const k of W_KEYS) if ($(W_ID(k))) $(W_ID(k)).value = Math.round(baseW[k] * 100);
+  const el = $("learnNote"); if (!el) return;
+  const L = learned || { nGood: 0, nBad: 0 };
+  if (!L.w) { el.innerHTML = "Rate at least 4 finds as Want to visit, Climbable or Project, and 4 as Not worth it, to start learning. So far: " + L.nGood + " liked, " + L.nBad + " not worth it."; return; }
+  el.innerHTML = "Learned from " + L.nGood + " liked and " + L.nBad + " not-worth-it finds" + ($("autoLearn").checked ? " (in use)" : " (off: using your base weights)") + ":<br>" + W_KEYS.map(k => { const d = Math.round((L.w[k] - baseW[k]) * 100); return W_LABEL[k] + " <b>" + Math.round(L.w[k] * 100) + "%</b>" + (d ? " (" + (d > 0 ? "+" : "") + d + ")" : ""); }).join(" · ");
+}
+function weightNote() { const w = curW(); return "Score = " + W_KEYS.map(k => Math.round(w[k] * 100) + "% " + W_LABEL[k].toLowerCase()).join(" + ") + (curW() !== baseW ? " (learned from your ratings)" : "") + ", then scaled by confidence (vegetation signal, top smoothness, point density, soil survey boulder signal, AI check). Rock is rock type only: the soil survey parent rock (65%) blended with the geology map (35%). Change weights on the Setup tab."; }
+// one place to change a find's status, so learning and undo stay in sync
+function setStatus(f, st) { f.my = f.my || { notes: "" }; f.my.status = st; f.my.rated = Date.now(); }
+for (const k of W_KEYS) $(W_ID(k)).addEventListener("change", () => {
+  const raw = {}; for (const j of W_KEYS) raw[j] = Math.max(0, +$(W_ID(j)).value || 0);
+  baseW = normW(raw); LS.set("baseW", baseW); relearn(true); rescoreAll(); persist(); render();
+});
+$("wReset").onclick = () => { baseW = normW(Detect.DEFAULT_W); LS.set("baseW", baseW); relearn(true); rescoreAll(); persist(); render(); };
 const color = s => s >= 7 ? "#6cc070" : s >= 5 ? "#e0c458" : s >= 3 ? "#d08a4a" : "#7a7f88";
 
 // ---------- scan ----------
@@ -1659,8 +1746,8 @@ const minHm = () => (+$("minHft").value || 8) * FT, minWm = () => (+$("minWft").
 const fH = f => f.faceH ?? f.tall;
 const passesSize = f => fH(f) >= minHm() - 0.15 && f.len >= minWm() * 0.9 && (f.faceH == null || f.faceH <= maxHm() + 1);
 function visible() {
-  const min = +$("minScore").value || 0, sf = $("statusFilter").value, sk = $("showKnown").checked, sn = $("showNope").checked;
-  const arr = [...finds.values()].filter(f => f.score && f.score.total >= min && passesSize(f) && (!sf || (f.my && f.my.status) === sf) && (sk || !f.nearKnown) && (sn || sf === "nope" || (f.my && f.my.status) !== "nope"));
+  const min = +$("minScore").value || 0, sf = $("statusFilter").value, sk = $("showKnown").checked, sn = $("showNope").checked, hr = $("hideRejected").checked;
+  const arr = [...finds.values()].filter(f => f.score && f.score.total >= min && passesSize(f) && (!sf || (f.my && f.my.status) === sf) && (sk || !f.nearKnown) && (sn || sf === "nope" || (f.my && f.my.status) !== "nope") && !(hr && f.ai && f.ai.verdict === "rejected" && (!f.my || f.my.status === "new")));
   const sb = $("sortBy").value;
   arr.sort((a, b) => sb === "height" ? fH(b) - fH(a) : sb === "landing" ? b.landing.score - a.landing.score : sb === "recent" ? b.found - a.found : (!!a.nearKnown - !!b.nearKnown) || (b.score.total - a.score.total));
   return arr;
@@ -1680,6 +1767,14 @@ function groupAreas(arr) {
   areas.sort((p, q) => (p.known - q.known) || (q.top3 - p.top3));
   return areas;
 }
+let lastAreas = [];
+const openAreas = new Set(), undoStack = [];
+function undoLast() {
+  const last = undoStack.pop(); if (!last) return null;
+  for (const u of last) { const f = finds.get(u.id); if (f) setStatus(f, u.st); }
+  relearn(); persist(); render(); showUndo(); return last;
+}
+function showUndo() { const b = $("undoBtn"); if (b) b.style.display = undoStack.length ? "" : "none"; }
 const STATUS = { new: "New", want: "Want to visit", visited: "Visited", climbable: "Climbable", project: "Project", nope: "Not worth it" };
 const thumbMem = {};
 async function thumb(id) { if (thumbMem[id] !== undefined) return thumbMem[id]; const t = (await IDB.get("img", "sat_" + id)) || (await IDB.get("img", "rel_" + id)) || null; return thumbMem[id] = t; }
@@ -1703,12 +1798,18 @@ function render() {
   let html = "";
   if (!arr.length) html = '<div class="empty">' + (all.length ? "Nothing matches these filters." : "No finds yet. Set a scan center on the map and tap Scan.") + "</div>";
   else if ($("groupAreas").checked) {
-    groupAreas(arr).slice(0, 120).forEach((a, i) => {
-      html += '<div class="area' + (a.known ? " known" : "") + '" data-lat="' + a.lat + '" data-lng="' + a.lng + '"><div class="ah"><b>Area ' + (i + 1) + "</b> · " + a.list.length + " boulder" + (a.list.length > 1 ? "s" : "") + " · best " + a.best.toFixed(1) + (a.rock ? " · " + esc(a.rock) : "") + (a.land && a.land.st !== "OA" ? " " + landBadge(a.land) : "") + (a.known ? ' <span class="tag">near known climbing</span>' : "") + "</div>"
-        + a.list.slice(0, 25).map(cardHTML).join("") + (a.list.length > 25 ? '<div class="note">+' + (a.list.length - 25) + " more</div>" : "") + "</div>";
+    const per = clamp(+$("perArea").value || 5, 1, 25);
+    lastAreas = groupAreas(arr).slice(0, 120);
+    lastAreas.forEach((a, i) => {
+      const key = a.list[0].id, n = openAreas.has(key) ? 60 : per, nNew = a.list.filter(x => !x.my || x.my.status === "new").length;
+      html += '<div class="area' + (a.known ? " known" : "") + '" data-lat="' + a.lat + '" data-lng="' + a.lng + '"><div class="ah"><b>Area ' + (i + 1) + "</b> · " + a.list.length + " boulder" + (a.list.length > 1 ? "s" : "") + " · best " + a.best.toFixed(1) + (a.rock ? " · " + esc(a.rock) : "") + (a.land && a.land.st !== "OA" ? " " + landBadge(a.land) : "") + (a.known ? ' <span class="tag">near known climbing</span>' : "")
+        + (nNew ? ' <button class="sm" data-skip="' + i + '" title="Mark the ' + nNew + ' new finds here Not worth it">Skip area</button>' : "") + "</div>"
+        + a.list.slice(0, n).map(cardHTML).join("") + (a.list.length > n ? '<div class="note more" data-open="' + esc(key) + '" style="cursor:pointer">+' + (a.list.length - n) + " more · show</div>" : "") + "</div>";
     });
   } else html = arr.slice(0, 300).map(cardHTML).join("");
   $("list").innerHTML = html;
+  $("list").querySelectorAll("[data-open]").forEach(el => el.onclick = () => { openAreas.add(el.dataset.open); render(); });
+  $("list").querySelectorAll("[data-skip]").forEach(el => el.onclick = e => { e.stopPropagation(); const a = lastAreas[+el.dataset.skip]; if (!a) return; const ch = a.list.filter(x => !x.my || x.my.status === "new"); for (const x of ch) setStatus(x, "nope"); undoStack.push(ch.map(x => ({ id: x.id, st: "new" }))); relearn(); persist(); render(); status("Marked " + ch.length + " finds Not worth it. Press Z in review or tap Undo below to undo.", true); showUndo(); });
   $("list").querySelectorAll(".ah").forEach(el => el.onclick = () => { const a = el.parentNode; map.flyTo({ center: [+a.dataset.lng, +a.dataset.lat], zoom: 16 }); });
   $("list").querySelectorAll(".card").forEach(el => el.onclick = () => { const f = finds.get(el.dataset.id); selectedId = f.id; map.flyTo({ center: [f.lng, f.lat], zoom: Math.max(map.getZoom(), 17) }); openDetail(f.id); });
   $("list").querySelectorAll("img[data-thumb]").forEach(async img => { const t = await thumb(img.dataset.thumb); if (t) img.src = t; else img.replaceWith(Object.assign(document.createElement("div"), { className: "ph" })); });
@@ -1738,7 +1839,7 @@ async function openDetail(id) {
     + '<div class="links" style="margin:8px 0"><a href="' + L.sat + '" target="_blank" rel="noopener">Google satellite</a><a href="' + L.earth + '" target="_blank" rel="noopener">Google Earth 3D</a><a href="' + L.dir + '" target="_blank" rel="noopener">Directions</a></div>'
     + '<div class="row" style="flex-wrap:wrap"><button class="primary" id="dPC">3D point cloud</button><button id="dFly">Show in 3D map</button><button id="dScan">Rescan around it</button></div>'
     + "<h3>Quality score</h3>" + pbar("Height", p.height) + pbar("Landing", p.landing) + (p.faces != null ? pbar("Faces", p.faces) + pbar("Wall angle", p.steep) : pbar("Steep walls", p.shape || 0)) + pbar("Rock", p.rock) + pbar("Nearby boulders", p.cluster) + pbar("Confidence", s.conf * 10, 10, "#5bc0de")
-    + '<div class="note">Score = 22% height + 25% landing under the climbable faces + 15% number of faces + 10% wall angle + 15% rock + 13% nearby boulders, then scaled by confidence (vegetation signal, top smoothness, point density, soil survey boulder signal, AI check). Rock is rock type only: the soil survey parent rock (65%) blended with the geology map (35%).</div>'
+    + '<div class="note">' + esc(weightNote()) + "</div>"
     + (faceRows ? '<h3>Faces</h3><table class="kv"><tr><td style="width:auto">Side</td><td>Height</td><td>Wall</td><td>Landing below</td></tr>' + faceRows + '</table><div class="note">Brighter rows are climbable faces: at least ' + (+$("minHft").value || 8) + ' ft and steeper than 50°. Wall angle is the average slope of the edge in lidar. Undercuts and overhangs can\'t be seen from the air.</div>' : '<div class="note">Found by an older scan. Tap “Rescan around it” for face-by-face detail.</div>')
     + '<h3>Measurements</h3><table class="kv">'
     + "<tr><td>Tallest climbable face</td><td>" + esc(mft(fH(f))) + "</td></tr><tr><td>Downhill / uphill height</td><td>" + esc(mft(f.tall)) + " / " + esc(mft(f.short)) + "</td></tr>"
@@ -1763,7 +1864,7 @@ async function openDetail(id) {
   $("dFly").onclick = () => { $("detail").classList.remove("open"); $("terrainOn").checked = true; LS.set("s_terrainOn", true); applyLayers(); map.flyTo({ center: [f.lng, f.lat], zoom: 18, pitch: 65, bearing: 30 }); };
   $("dScan").onclick = () => { $("detail").classList.remove("open"); document.querySelector('input[name="mode"][value="single"]').click(); setCenter({ lat: f.lat, lng: f.lng }); $("radius").value = 200; LS.set("s_radius", "200"); radiusText(); drawCenter(); runScan(); };
   if ($("dAI")) $("dAI").onclick = () => aiOne(f);
-  $("dStatus").onchange = () => { f.my = f.my || {}; f.my.status = $("dStatus").value; persist(); render(); };
+  $("dStatus").onchange = () => { const prev = (f.my && f.my.status) || "new"; setStatus(f, $("dStatus").value); undoStack.push([{ id: f.id, st: prev }]); relearn(); persist(); render(); showUndo(); };
   $("dNotes").onchange = () => { f.my = f.my || {}; f.my.notes = $("dNotes").value; persist(); };
   $("dDel").onclick = () => { if (!confirm("Delete this find and its photos?")) return; finds.delete(f.id); ["sat_", "rel_", "ph_"].forEach(p => IDB.del("img", p + f.id)); persist(); render(); $("detail").classList.remove("open"); };
   $("dPhoto").onchange = async e => {
@@ -1798,7 +1899,117 @@ async function aiOne(f) {
   } catch (e) { alert("AI check failed: " + e.message); if (btn) { btn.disabled = false; btn.textContent = "Check now"; } }
 }
 $("closeDetail").onclick = () => $("detail").classList.remove("open");
-document.addEventListener("keydown", e => { if (e.key === "Escape") { $("detail").classList.remove("open"); closePC(); } });
+
+// ---------- review mode (keyboard triage) ----------
+let rv = null, persistT = null;
+const persistSoon = () => { clearTimeout(persistT); persistT = setTimeout(persist, 500); };
+const isNew = f => !f.my || !f.my.status || f.my.status === "new";
+async function ensureSat(f) {
+  let sat = await IDB.get("img", "sat_" + f.id); if (sat) return sat;
+  try {
+    const s = await satCrop(f.lat, f.lng, 19, 384, (Math.max(f.len, f.wid) / 2 + 3) / (156543.03392 * Math.cos(f.lat * Math.PI / 180) / 2 ** 19));
+    if (!s) return null; await IDB.put("img", "sat_" + f.id, s.dataUrl); delete thumbMem[f.id]; return s.dataUrl;
+  } catch (e) { return null; }
+}
+function buildQueue() {
+  const arr = visible().filter(f => isNew(f) && !f.nearKnown);
+  const areas = groupAreas(arr), area = {};
+  areas.forEach((a, i) => { for (const f of a.list) area[f.id] = i; });
+  const q = $("groupAreas").checked ? areas.flatMap(a => a.list.map(f => f.id)) : arr.map(f => f.id);
+  return { q, area, areas: areas.map(a => a.list.map(f => f.id)), i: 0, start: Date.now(), rated: 0 };
+}
+function openReview() {
+  rv = buildQueue();
+  if (!rv.q.length) { rv = null; alert("No new finds to review with these filters. Lower the min score or scan a new area."); return; }
+  $("review").classList.add("open"); showRv();
+}
+function closeReview() { $("review").classList.remove("open"); rv = null; persist(); render(); }
+async function showRv() {
+  if (!rv) return;
+  const n = rv.q.length;
+  if (rv.i >= n) {
+    const st = {}; for (const id of rv.q) { const f = finds.get(id); const s = f && f.my ? f.my.status : "new"; st[s] = (st[s] || 0) + 1; }
+    $("rvHead").innerHTML = "<b>Done</b>";
+    $("rvBody").innerHTML = '<div class="empty" style="font-size:16px">Reviewed ' + n + " finds in " + Math.max(1, Math.round((Date.now() - rv.start) / 60000)) + " min.<br>" + Object.entries(st).map(([k, v]) => v + " " + esc(STATUS[k] || k)).join(" · ") + '<br><br><span class="note">' + esc(learned && learned.w ? "Scores now use weights learned from your ratings (see Setup)." : "Rate a few more finds and the score will start learning what you like.") + "</span></div>";
+    return;
+  }
+  const f = finds.get(rv.q[rv.i]); if (!f) { rv.q.splice(rv.i, 1); return showRv(); }
+  const ai = rv.area[f.id], areaIds = ai != null ? rv.areas[ai] : [f.id];
+  const leftInArea = areaIds.filter(id => { const x = finds.get(id); return x && isNew(x); }).length;
+  const s = f.score, p = s.parts, st = f.my && f.my.status;
+  $("rvHead").innerHTML = "<b>" + (rv.i + 1) + " / " + n + "</b> · Area " + (ai != null ? ai + 1 : "?") + " (" + areaIds.length + " boulders, " + leftInArea + " unrated)" + (st && st !== "new" ? ' · <span class="tag" style="color:var(--accent)">' + esc(STATUS[st]) + "</span>" : "");
+  const rock = f.soil && f.soil.rock ? f.soil.rock.name : f.rock ? f.rock.name : "rock ?";
+  $("rvBody").innerHTML = '<div class="rvgrid"><div class="rvimgs"><figure><div class="ph" id="rvSat"></div><figcaption>Aerial photo (red ring = boulder)</figcaption></figure><figure><div class="ph" id="rvRel"></div><figcaption>Lidar relief, 60 m across (orange = raised)</figcaption></figure></div><div>'
+    + '<h2 style="margin:0 0 6px;font-size:21px"><span class="score" style="font-size:17px;background:' + color(s.total) + '">' + s.total.toFixed(1) + "</span> " + ft(fH(f)) + " ft · " + dims(f) + (f.ai ? (f.ai.verdict === "confirmed" ? " ✔" : f.ai.verdict === "rejected" ? " ✖" : " ⚠") : "") + "</h2>"
+    + '<div style="font-size:14px">' + (f.nFaces != null ? f.nFaces + " climbable face" + (f.nFaces === 1 ? "" : "s") + " · " : "") + "landing " + esc(f.landing.label) + " · " + esc(rock) + (f.talus ? " · talus" : "") + " · " + esc(f.cluster || "") + "</div>"
+    + "<div>" + (f.land ? landBadge(f.land) : "") + "</div>"
+    + (f.ai ? '<div class="note"><b>AI: ' + esc(f.ai.verdict) + "</b> · " + esc(f.ai.what) + (f.ai.note ? ". " + esc(f.ai.note) : "") + "</div>" : '<div class="note">No AI check yet (press A).</div>')
+    + '<div style="margin-top:8px">' + pbar("Height", p.height) + pbar("Landing", p.landing) + pbar("Faces", p.faces != null ? p.faces : 0) + pbar("Wall angle", p.steep != null ? p.steep : 0) + pbar("Rock", p.rock) + pbar("Nearby", p.cluster) + pbar("Confidence", s.conf * 10, 10, "#5bc0de") + "</div>"
+    + '<div class="note">' + f.lat.toFixed(6) + ", " + f.lng.toFixed(6) + "</div></div></div>";
+  const id = f.id;
+  const put = (el, url) => { if (!url || !rv || rv.q[rv.i] !== id || !$(el)) return; const img = new Image(); img.src = url; $(el).replaceWith(img); };
+  IDB.get("img", "rel_" + id).then(u => put("rvRel", u));
+  ensureSat(f).then(u => put("rvSat", u));
+  for (const nid of rv.q.slice(rv.i + 1, rv.i + 3)) { const nf = finds.get(nid); if (nf) ensureSat(nf); }  // prefetch
+}
+function rvMove(d) { if (!rv) return; rv.i = clamp(rv.i + d, 0, rv.q.length); showRv(); }
+function rvNextUnrated() { if (!rv) return; let i = rv.i + 1; while (i < rv.q.length) { const f = finds.get(rv.q[i]); if (f && isNew(f)) break; i++; } rv.i = i; showRv(); }
+function rvRate(st) {
+  const f = rv && finds.get(rv.q[rv.i]); if (!f) return;
+  undoStack.push([{ id: f.id, st: (f.my && f.my.status) || "new" }]); setStatus(f, st); rv.rated++;
+  relearn(); persistSoon(); showUndo(); rvNextUnrated();
+}
+function rvSkipArea() {
+  const f = rv && finds.get(rv.q[rv.i]); if (!f) return;
+  const ai = rv.area[f.id], ids = ai != null ? rv.areas[ai] : [f.id];
+  const ch = ids.map(id => finds.get(id)).filter(x => x && isNew(x));
+  undoStack.push(ch.map(x => ({ id: x.id, st: "new" }))); for (const x of ch) setStatus(x, "nope");
+  relearn(); persistSoon(); showUndo(); rvNextUnrated();
+}
+function rvUndo() { const last = undoLast(); if (!last || !rv) return; const j = rv.q.indexOf(last[0].id); if (j >= 0) rv.i = j; showRv(); }
+async function rvAI() {
+  const f = rv && finds.get(rv.q[rv.i]); if (!f) return;
+  if (!$("gemKey").value.trim()) { alert("Add your free Gemini key on the Setup tab first."); return; }
+  if (busy) { alert("A scan is running. Try again when it finishes."); return; }
+  $("rvHead").innerHTML += " · AI checking…"; stopFlag = false;
+  await aiCheckFinds([f]); if (rv && rv.q[rv.i] === f.id) showRv();
+}
+function rvKey(k) {
+  const f = rv && finds.get(rv.q[rv.i]);
+  switch (k) {
+    case "w": return rvRate("want"); case "c": return rvRate("climbable"); case "p": return rvRate("project");
+    case "x": case "n": return rvRate("nope"); case "X": return rvSkipArea();
+    case "ArrowRight": case "j": case " ": case "s": return rvMove(1);
+    case "ArrowLeft": case "k": return rvMove(-1);
+    case "z": case "u": return rvUndo();
+    case "a": return rvAI();
+    case "3": if (f) openPointCloud(f); return;
+    case "g": if (f) window.open(links(f).sat, "_blank", "noopener"); return;
+    case "d": if (f) openDetail(f.id); return;
+    case "m": if (f) { const id = f.id; closeReview(); selectedId = id; render(); map.flyTo({ center: [f.lng, f.lat], zoom: 18 }); } return;
+  }
+}
+document.addEventListener("keydown", e => {
+  if (!rv || !$("review").classList.contains("open")) return;
+  if ($("pc").classList.contains("open") || $("detail").classList.contains("open")) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+  const k = e.key.length === 1 && !e.shiftKey ? e.key.toLowerCase() : e.key;
+  if (["w", "c", "p", "x", "n", "X", "ArrowRight", "ArrowLeft", "j", "k", " ", "s", "z", "u", "a", "3", "g", "d", "m"].includes(k)) { e.preventDefault(); rvKey(k); }
+});
+document.querySelectorAll(".rvkeys [data-k]").forEach(b => b.onclick = () => rvKey(b.dataset.k));
+$("rvClose").onclick = closeReview;
+$("reviewBtn").onclick = openReview;
+$("undoBtn").onclick = () => undoLast();
+$("aiQueueBtn").onclick = async () => {
+  if (!$("gemKey").value.trim()) { alert("Add your free Gemini key on the Setup tab first."); return; }
+  if (busy) { alert("A scan is already running."); return; }
+  const list = visible().filter(f => isNew(f) && !f.ai && !f.nearKnown).slice(0, clamp(+$("aiTop").value || 15, 1, 60));
+  if (!list.length) { $("reviewNote").textContent = "Every unrated find shown already has an AI check."; return; }
+  setBusy(true); stopFlag = false; $("reviewNote").textContent = "AI checking the top " + list.length + " unrated finds… (Stop button is on the Scan tab)";
+  try { const n = await aiCheckFinds(list); const rej = list.filter(f => f.ai && f.ai.verdict === "rejected").length; $("reviewNote").textContent = "AI checked " + n + " finds: " + rej + " rejected" + ($("hideRejected").checked && rej ? " and hidden" : "") + "."; }
+  finally { setBusy(false); render(); }
+};
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("pc").classList.contains("open")) { closePC(); return; } if ($("detail").classList.contains("open")) { $("detail").classList.remove("open"); return; } if (rv) closeReview(); });
 
 // ---------- point cloud viewer ----------
 let pc = null;
@@ -1874,7 +2085,7 @@ $("loadSession").onchange = async e => { const file = e.target.files[0]; if (!fi
     if (j.myKnown && !$("myKnown").value.trim()) { $("myKnown").value = j.myKnown; LS.set("s_myKnown", j.myKnown); }
     for (const [k, v] of Object.entries(j.imgs || {})) await IDB.put("img", k, v);
     for (const s of scans) await addScanImage(s);
-    persist(); applyKnown(); render(); status("Loaded " + (j.finds || []).length + " finds.");
+    relearn(true); persist(); applyKnown(); render(); status("Loaded " + (j.finds || []).length + " finds.");
   } catch (err) { status("Couldn't read that file: " + err.message); } };
 $("resetBtn").onclick = async () => { if (!confirm("Delete all finds, notes, photos and scan overlays? Settings and your key are kept.")) return;
   for (const s of scans) if (mapReady && map.getLayer("scan_" + s.id)) { map.removeLayer("scan_" + s.id); map.removeSource("scan_" + s.id); }
@@ -1889,6 +2100,7 @@ if (LS.get("ver", 1) < 2) { if ((+$("minScore").value || 0) < 6) { $("minScore")
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
 radiusText(); showUsage(); bigEstimate(); showJob();
 for (const f of finds.values()) { if (!f.score) rescore(f); }
+relearn(); showWeights(); showUndo();
 applyKnown(); render();
 if (finds.size) status(finds.size + " saved finds loaded. Tap the map to set a new scan center.");
 if (location.protocol === "file:") status("Tip: some services block pages opened as a local file. Host this on GitHub Pages (https) for full use, including GPS.", true);

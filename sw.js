@@ -1,5 +1,5 @@
 // Boulder Scout offline support: app shell + map tiles you have viewed.
-const SHELL = "bs-shell-v5", TILES = "bs-tiles-v1", MAX_TILES = 4000;
+const SHELL = "bs-shell-v6", TILES = "bs-tiles-v1", MAX_TILES = 4000;
 const SHELL_URLS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js", "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css",
   "https://unpkg.com/three@0.147.0/build/three.min.js",
